@@ -5,6 +5,7 @@ import com.vesselregistry.domain.ImoNumber;
 import com.vesselregistry.domain.JobStatus;
 import com.vesselregistry.domain.MaintenanceJob;
 import com.vesselregistry.domain.Vessel;
+import com.vesselregistry.exception.VesselNotFoundException;
 import com.vesselregistry.io.FleetData;
 import com.vesselregistry.repository.Repository;
 import java.math.BigDecimal;
@@ -49,6 +50,30 @@ public class FleetReportService {
         this.equipmentRepository = Objects.requireNonNull(equipmentRepository, "equipmentRepository must not be null");
         this.maintenanceJobRepository =
                 Objects.requireNonNull(maintenanceJobRepository, "maintenanceJobRepository must not be null");
+    }
+
+    /**
+     * Looks up a vessel by IMO number or throws the unchecked {@link VesselNotFoundException}.
+     */
+    public Vessel requireVessel(ImoNumber imoNumber) {
+        Objects.requireNonNull(imoNumber, "imoNumber must not be null");
+        return vesselRepository.findById(imoNumber)
+                .orElseThrow(() -> new VesselNotFoundException(imoNumber));
+    }
+
+    /**
+     * Returns non-terminal maintenance jobs for a specific vessel scheduled strictly before
+     * {@code asOfDate}, throwing {@link VesselNotFoundException} if the vessel is not registered.
+     */
+    public List<MaintenanceJob> overdueJobsForVessel(ImoNumber imoNumber, LocalDate asOfDate) {
+        Objects.requireNonNull(asOfDate, "asOfDate must not be null");
+        requireVessel(imoNumber);
+        return maintenanceJobRepository.findAll().stream()
+                .filter(job -> job.getVesselImo().equals(imoNumber))
+                .filter(job -> job.isOverdue(asOfDate))
+                .sorted(Comparator.comparing(MaintenanceJob::getScheduledDate)
+                        .thenComparing(MaintenanceJob::getId))
+                .toList();
     }
 
     /**

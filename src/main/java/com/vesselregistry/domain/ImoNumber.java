@@ -1,5 +1,6 @@
 package com.vesselregistry.domain;
 
+import com.vesselregistry.exception.InvalidImoNumberException;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -31,6 +32,21 @@ public record ImoNumber(String value) {
                     "IMO number failed check-digit validation: " + value);
         }
         value = normalized;
+    }
+
+    /**
+     * Parses and validates an IMO number, throwing the checked {@link InvalidImoNumberException}
+     * if the input is {@code null}, malformed, or fails the weighted check-digit rule.
+     */
+    public static ImoNumber parse(String raw) throws InvalidImoNumberException {
+        if (raw == null) {
+            throw new InvalidImoNumberException(null, "IMO number must not be null");
+        }
+        try {
+            return new ImoNumber(raw);
+        } catch (IllegalArgumentException ex) {
+            throw new InvalidImoNumberException(raw, ex.getMessage(), ex);
+        }
     }
 
     private static boolean hasValidCheckDigit(String digits) {

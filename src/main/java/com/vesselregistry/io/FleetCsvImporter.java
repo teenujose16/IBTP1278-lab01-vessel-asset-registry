@@ -8,6 +8,8 @@ import com.vesselregistry.domain.MaintenanceJob;
 import com.vesselregistry.domain.Tanker;
 import com.vesselregistry.domain.Vessel;
 import com.vesselregistry.domain.VesselType;
+import com.vesselregistry.exception.InvalidImoNumberException;
+import com.vesselregistry.exception.VesselNotFoundException;
 import com.vesselregistry.repository.InMemoryRepository;
 import com.vesselregistry.repository.Repository;
 import java.io.BufferedReader;
@@ -71,12 +73,13 @@ public class FleetCsvImporter {
     public FleetData importFromClasspath(String resourcePath) throws IOException {
         Objects.requireNonNull(resourcePath, "resourcePath must not be null");
         String normalized = resourcePath.startsWith("/") ? resourcePath : "/" + resourcePath;
-        InputStream stream = FleetCsvImporter.class.getResourceAsStream(normalized);
-        if (stream == null) {
-            throw new IOException("Classpath resource not found: " + normalized);
-        }
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-            return importFromReader(reader);
+        try (InputStream stream = FleetCsvImporter.class.getResourceAsStream(normalized)) {
+            if (stream == null) {
+                throw new IOException("Classpath resource not found: " + normalized);
+            }
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                return importFromReader(reader);
+            }
         }
     }
 
@@ -156,7 +159,7 @@ public class FleetCsvImporter {
         int line = row.lineNumber();
         List<String> f = row.fields();
         try {
-            ImoNumber imo = new ImoNumber(f.get(1));
+            ImoNumber imo = ImoNumber.parse(f.get(1));
             if (vesselRepo.existsById(imo)) {
                 errors.add("Line %d: duplicate vessel IMO %s".formatted(line, imo));
                 return;
@@ -190,7 +193,7 @@ public class FleetCsvImporter {
                         "Unsupported vessel_type for import: " + type);
             };
             vesselRepo.save(vessel);
-        } catch (IllegalArgumentException | DateTimeParseException ex) {
+        } catch (InvalidImoNumberException | IllegalArgumentException | DateTimeParseException ex) {
             errors.add("Line %d: %s".formatted(line, ex.getMessage()));
         }
     }
@@ -205,10 +208,10 @@ public class FleetCsvImporter {
         int line = row.lineNumber();
         List<String> f = row.fields();
         try {
-            ImoNumber imo = new ImoNumber(f.get(1));
+            ImoNumber imo = ImoNumber.parse(f.get(1));
             Vessel vessel = vesselRepo.findById(imo)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "unknown vessel IMO %s referenced by maintenance job".formatted(imo)));
+                    .orElseThrow(() -> new VesselNotFoundException(
+                            imo, "unknown vessel IMO %s referenced by maintenance job".formatted(imo)));
 
             UUID jobId = parseUuid(f.get(13), "job_id");
             if (jobRepo.existsById(jobId)) {
@@ -253,7 +256,8 @@ public class FleetCsvImporter {
             MaintenanceJob job = new MaintenanceJob(
                     jobId, imo, equipmentId, description, scheduledDate, status, completedDate, cost);
             jobRepo.save(job);
-        } catch (IllegalArgumentException | DateTimeParseException ex) {
+        } catch (InvalidImoNumberException | VesselNotFoundException
+                | IllegalArgumentException | DateTimeParseException ex) {
             errors.add("Line %d: %s".formatted(line, ex.getMessage()));
         }
     }
