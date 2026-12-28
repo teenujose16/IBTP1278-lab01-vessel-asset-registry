@@ -1,5 +1,6 @@
 package com.vesselregistry.domain;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
@@ -15,6 +16,7 @@ public class MaintenanceJob {
     private final UUID equipmentId;
     private final String description;
     private final LocalDate scheduledDate;
+    private final BigDecimal cost;
     private JobStatus status;
     private LocalDate completedDate;
 
@@ -23,7 +25,16 @@ public class MaintenanceJob {
             UUID equipmentId,
             String description,
             LocalDate scheduledDate) {
-        this(UUID.randomUUID(), vesselImo, equipmentId, description, scheduledDate, JobStatus.SCHEDULED, null);
+        this(vesselImo, equipmentId, description, scheduledDate, BigDecimal.ZERO);
+    }
+
+    public MaintenanceJob(
+            ImoNumber vesselImo,
+            UUID equipmentId,
+            String description,
+            LocalDate scheduledDate,
+            BigDecimal cost) {
+        this(UUID.randomUUID(), vesselImo, equipmentId, description, scheduledDate, JobStatus.SCHEDULED, null, cost);
     }
 
     public MaintenanceJob(
@@ -34,12 +45,29 @@ public class MaintenanceJob {
             LocalDate scheduledDate,
             JobStatus status,
             LocalDate completedDate) {
+        this(id, vesselImo, equipmentId, description, scheduledDate, status, completedDate, BigDecimal.ZERO);
+    }
+
+    public MaintenanceJob(
+            UUID id,
+            ImoNumber vesselImo,
+            UUID equipmentId,
+            String description,
+            LocalDate scheduledDate,
+            JobStatus status,
+            LocalDate completedDate,
+            BigDecimal cost) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.vesselImo = Objects.requireNonNull(vesselImo, "vesselImo must not be null");
         this.equipmentId = Objects.requireNonNull(equipmentId, "equipmentId must not be null");
         this.description = requireNonBlank(description, "description");
         this.scheduledDate = Objects.requireNonNull(scheduledDate, "scheduledDate must not be null");
         this.status = Objects.requireNonNull(status, "status must not be null");
+        Objects.requireNonNull(cost, "cost must not be null");
+        if (cost.signum() < 0) {
+            throw new IllegalArgumentException("cost must not be negative, got: " + cost);
+        }
+        this.cost = cost;
         if (status == JobStatus.COMPLETED && completedDate == null) {
             throw new IllegalArgumentException("completedDate must be provided when status is COMPLETED");
         }
@@ -67,6 +95,15 @@ public class MaintenanceJob {
 
     public LocalDate getScheduledDate() {
         return scheduledDate;
+    }
+
+    public BigDecimal getCost() {
+        return cost;
+    }
+
+    public boolean isOverdue(LocalDate asOfDate) {
+        Objects.requireNonNull(asOfDate, "asOfDate must not be null");
+        return !status.isTerminal() && scheduledDate.isBefore(asOfDate);
     }
 
     public JobStatus getStatus() {
@@ -126,7 +163,7 @@ public class MaintenanceJob {
 
     @Override
     public String toString() {
-        return "MaintenanceJob{id=%s, vesselImo=%s, equipmentId=%s, status=%s, scheduledDate=%s, completedDate=%s}"
-                .formatted(id, vesselImo, equipmentId, status, scheduledDate, completedDate);
+        return "MaintenanceJob{id=%s, vesselImo=%s, equipmentId=%s, status=%s, scheduledDate=%s, completedDate=%s, cost=%s}"
+                .formatted(id, vesselImo, equipmentId, status, scheduledDate, completedDate, cost);
     }
 }

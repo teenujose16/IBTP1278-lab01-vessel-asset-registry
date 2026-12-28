@@ -1,5 +1,7 @@
 package com.vesselregistry.domain;
 
+import java.time.LocalDate;
+
 /**
  * Vessel designed to carry liquid cargoes in bulk.
  */
@@ -17,7 +19,19 @@ public class Tanker extends Vessel {
             double liquidCapacityCubicMeters,
             boolean doubleHull,
             String cargoGrade) {
-        super(imoNumber, name, VesselType.TANKER, deadweightTonnage, yearBuilt);
+        this(imoNumber, name, deadweightTonnage, yearBuilt, null, liquidCapacityCubicMeters, doubleHull, cargoGrade);
+    }
+
+    public Tanker(
+            ImoNumber imoNumber,
+            String name,
+            double deadweightTonnage,
+            int yearBuilt,
+            LocalDate lastDryDockDate,
+            double liquidCapacityCubicMeters,
+            boolean doubleHull,
+            String cargoGrade) {
+        super(imoNumber, name, VesselType.TANKER, deadweightTonnage, yearBuilt, lastDryDockDate);
         this.liquidCapacityCubicMeters = requirePositive(liquidCapacityCubicMeters, "liquidCapacityCubicMeters");
         this.doubleHull = doubleHull;
         this.cargoGrade = requireNonBlank(cargoGrade, "cargoGrade");

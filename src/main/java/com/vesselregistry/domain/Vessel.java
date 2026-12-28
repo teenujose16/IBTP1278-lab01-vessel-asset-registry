@@ -1,5 +1,6 @@
 package com.vesselregistry.domain;
 
+import java.time.LocalDate;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,6 +23,7 @@ public abstract class Vessel {
     private final VesselType vesselType;
     private final double deadweightTonnage;
     private final int yearBuilt;
+    private LocalDate lastDryDockDate;
     private final List<Equipment> equipment = new ArrayList<>();
 
     protected Vessel(
@@ -30,6 +32,16 @@ public abstract class Vessel {
             VesselType vesselType,
             double deadweightTonnage,
             int yearBuilt) {
+        this(imoNumber, name, vesselType, deadweightTonnage, yearBuilt, null);
+    }
+
+    protected Vessel(
+            ImoNumber imoNumber,
+            String name,
+            VesselType vesselType,
+            double deadweightTonnage,
+            int yearBuilt,
+            LocalDate lastDryDockDate) {
         this.imoNumber = Objects.requireNonNull(imoNumber, "imoNumber must not be null");
         this.name = requireNonBlank(name, "name");
         this.vesselType = Objects.requireNonNull(vesselType, "vesselType must not be null");
@@ -40,6 +52,7 @@ public abstract class Vessel {
                     "yearBuilt must be between %d and %d, got: %d".formatted(EARLIEST_BUILD_YEAR, maxYear, yearBuilt));
         }
         this.yearBuilt = yearBuilt;
+        this.lastDryDockDate = lastDryDockDate;
     }
 
     public ImoNumber getImoNumber() {
@@ -64,6 +77,23 @@ public abstract class Vessel {
 
     public int getYearBuilt() {
         return yearBuilt;
+    }
+
+    public Optional<LocalDate> getLastDryDockDate() {
+        return Optional.ofNullable(lastDryDockDate);
+    }
+
+    public void recordDryDock(LocalDate dryDockDate) {
+        this.lastDryDockDate = Objects.requireNonNull(dryDockDate, "dryDockDate must not be null");
+    }
+
+    /**
+     * Returns {@code true} if the vessel has a recorded dry-dock date strictly more than
+     * 30 months prior to {@code asOfDate}.
+     */
+    public boolean isDueForDryDock(LocalDate asOfDate) {
+        Objects.requireNonNull(asOfDate, "asOfDate must not be null");
+        return lastDryDockDate != null && lastDryDockDate.isBefore(asOfDate.minusMonths(30));
     }
 
     public List<Equipment> getEquipment() {
